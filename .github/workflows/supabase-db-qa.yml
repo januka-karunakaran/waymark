@@ -96,7 +96,8 @@ jobs:
           for test_file in \
             supabase/tests/feature_05_1_booking_security.test.sql \
             supabase/tests/feature_05_3_atomic_reservation_holds.test.sql \
-            supabase/tests/feature_05_3_booking_lifecycle.test.sql; do
+            supabase/tests/feature_05_3_booking_lifecycle.test.sql \
+            supabase/tests/feature_05_4_payment_security.test.sql; do
             echo "Running pgTAP suite: $test_file"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$test_file" | tee /tmp/pgtap_result.out
             if grep -q "^not ok" /tmp/pgtap_result.out; then
