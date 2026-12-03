@@ -284,15 +284,23 @@ export default function SecureCheckoutScreen({
 
       {returnedFlag && (
         <BookingStatusNotice
-          variant="info"
+          variant={
+            paymentIntent?.status === 'failed' || paymentIntent?.status === 'reconciliation_required'
+              ? 'warning'
+              : 'info'
+          }
           title={
             paymentIntent?.status === 'failed'
               ? 'Payment Failed'
+              : paymentIntent?.status === 'reconciliation_required'
+              ? 'Payment Requires Reconciliation'
+              : paymentIntent?.status === 'succeeded'
+              ? 'Payment Verified — Awaiting Operator Confirmation'
               : 'Payment Pending Verification'
           }
           message={
             paymentIntent
-              ? `Current server payment status: ${paymentIntent.status}. Final confirmation awaits verified provider webhook reconciliation.`
+              ? `Current server payment status: ${paymentIntent.status}. Final booking confirmation and ticket issuance require verified operator confirmation.`
               : 'Verifying payment status with Waymark backend. Browser return alone does not confirm payment.'
           }
           testID="checkout-return-status-notice"

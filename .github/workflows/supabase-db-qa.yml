@@ -98,7 +98,8 @@ jobs:
             supabase/tests/feature_05_3_atomic_reservation_holds.test.sql \
             supabase/tests/feature_05_3_booking_lifecycle.test.sql \
             supabase/tests/feature_05_4_payment_security.test.sql \
-            supabase/tests/feature_05_4_checkout_sessions.test.sql; do
+            supabase/tests/feature_05_4_checkout_sessions.test.sql \
+            supabase/tests/feature_05_4_payment_reconciliation.test.sql; do
             echo "Running pgTAP suite: $test_file"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$test_file" | tee /tmp/pgtap_result.out
             if grep -q "^not ok" /tmp/pgtap_result.out; then
@@ -132,3 +133,4 @@ jobs:
         run: |
           deno check --sloppy-imports --config supabase/functions/booking-reservations/deno.json supabase/functions/booking-reservations/index.ts
           deno check --sloppy-imports --config supabase/functions/booking-payments/deno.json supabase/functions/booking-payments/index.ts
+          deno check --sloppy-imports --config supabase/functions/payment-webhooks/deno.json supabase/functions/payment-webhooks/index.ts

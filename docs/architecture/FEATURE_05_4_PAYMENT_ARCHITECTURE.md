@@ -78,11 +78,15 @@ No merchant account or business approval has been provisioned yet. Candidate pro
 
 ---
 
-## 14. Operational Blockers & 15. Task 05.4.2 & 05.4.3 Handoff
+## 14. Operational Blockers & 15. Task 05.4.2, 05.4.3 & 05.4.4 Handoff
 - **Task 05.4.2 Implemented (Code-Complete; Live Gateway Not Configured):**
   - **Edge Function (`supabase/functions/booking-payments/`):** Verifies JWT, booking ownership, active `held` status, `hold_expires_at > now()`, server-authoritative amount/currency, and provider readiness before creating a session. Defaults to `UnconfiguredPaymentProvider` + `UnconfiguredPaymentRepository` (`503 NOT_CONFIGURED`).
   - **Database Procedures (`20261203200000_waymark_checkout_sessions.sql`):** `private.initiate_payment_checkout`, `private.attach_provider_checkout_session`, and `private.get_payment_intent_for_user` (`service_role` only, `pg_catalog`-first `search_path`).
   - **Mobile Adapter & UI:** `RemotePaymentService` + `validateHostedCheckoutUrl` (HTTPS-only strict provider hostname allowlist) + `mobile/app/booking/checkout.tsx` (**Secure Checkout** screen). Production `createPaymentService()` remains `UnavailablePaymentService` (`Secure payment is not available yet.`).
   - **Return URL Rule:** Returning from hosted checkout queries `getPaymentStatus` and renders `Payment Pending Verification`; browser returns never mark a payment `succeeded`.
+- **Task 05.4.3 Implemented (Verified Webhooks & Reconciliation; Live Gateway Not Configured):**
+  - **Webhook Edge Function (`supabase/functions/payment-webhooks/`):** Accepts raw HTTP POST bodies, enforces payload size limits (`MAX_WEBHOOK_PAYLOAD_BYTES`), verifies provider signatures against the raw body before JSON parsing, checks `environment` and `eventTimestamp` replay windows, hashes payloads (`SHA-256`), and delegates transactional reconciliation to the database. Defaults to `UnconfiguredWebhookVerifier`, `UnconfiguredWebhookEventRepository`, and `UnconfiguredPaymentStatusReconciler` (`503 NOT_CONFIGURED`).
+  - **Database Reconciliation (`20261203220000_waymark_payment_reconciliation.sql`):** Adds `event_hash varchar(64)` to `public.payment_webhook_events` and implements `private.reconcile_payment_webhook_event(...)` (`SECURITY DEFINER`, `set search_path = pg_catalog, public, private, pg_temp`, `service_role` execute-only). Enforces transactional event deduplication, conflicting payload rejection (`IDEMPOTENCY_CONFLICT`), amount/currency mismatch quarantine (`reconciliation_required`), out-of-order regression protection, and late-payment handling for expired/cancelled holds (`late_payment_hold_expired` without resurrecting inventory holds or auto-confirming bookings).
+  - **Checkout UI Status Sync:** `mobile/app/booking/checkout.tsx` renders `reconciliation_required` and `succeeded` (`Payment Verified — Awaiting Operator Confirmation`) distinctly without issuing digital tickets or confirming bookings client-side.
 - **Blockers:** No approved merchant account, no provider API keys, and unconfigured operator/fare authorities.
-- **Task 05.4.3 Handoff:** Implement signed provider webhook endpoint (`payment-webhooks`), replay protection, late-payment reconciliation for expired holds, and authoritative payment status transitions.
+- **Task 05.4.4 Handoff:** Execute end-to-end payment security, webhook/reconciliation QA, accessibility audit, and final Feature 05.4 integration verification before Feature 05.5.
