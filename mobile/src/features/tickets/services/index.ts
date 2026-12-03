@@ -11,6 +11,7 @@ export * from '../validation/ticketEligibility';
 export * from './TicketService';
 export * from './UnavailableTicketService';
 export * from './TicketIssuingAuthority';
+export * from './BookingHistoryService';
 
 /**
  * Production default factory returns UnavailableTicketService until an approved

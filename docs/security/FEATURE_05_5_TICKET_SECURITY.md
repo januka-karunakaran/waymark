@@ -19,7 +19,11 @@
 - **Single-Use Anti-Replay:** Static QR payloads can be copied, so `private.consume_digital_ticket` acquires a row-level `FOR UPDATE` lock and transitions `valid -> used` atomically; concurrent or repeated scans receive `ALREADY_USED` and log `duplicate_scan`.
 - **Revocation Isolation:** `private.revoke_digital_ticket` is `service_role`-only, idempotent, and decoupled from payment refunds.
 
-## 5. Remaining Security Blockers
-- No approved transport operator issuing authority or live operator confirmation API.
-- No production KMS/server signing key provisioning or deployed ticketing Edge Functions.
-- Live digital ticket issuance and offline verification remain **DISABLED**.
+## 5. Task 05.5.3 Booking History & QR Presentation Privacy
+- **Owner-Scoped History:** `public.get_my_booking_history` derives identity exclusively from `auth.uid()` and never accepts a client-supplied `userId`.
+- **Auth Lifecycle & Cache Clearing:** `MyBookingsScreen`, `BookingDetailScreen`, `MyTicketsScreen`, and `TicketDetailScreen` clear cached state on logout/account switch and discard stale in-flight responses via monotonic request epochs.
+- **QR Credential Guard:** QR boarding credentials are never constructed from booking IDs, route params, or unsigned local JSON, and are hidden whenever ticket status is `used`, `void`, `cancelled`, or `refunded`.
+
+## 6. Task 05.5.4 Final Security Audit & Remaining Blockers
+- **Verified Invariant:** `evaluate_ticket_issuance_eligibility`, `consume_digital_ticket`, and `revoke_digital_ticket` all enforce `SECURITY DEFINER`, `pg_catalog`-first `search_path`, and `service_role` execute-only; `get_my_booking_history` enforces `auth.uid()` owner-scoping.
+- **Remaining Blockers:** No approved transport operator issuing authority, no live operator confirmation API, no production KMS/server signing key provisioning, and no deployed Supabase ticketing Edge Functions. Live digital ticket issuance and offline verification remain **DISABLED**.
