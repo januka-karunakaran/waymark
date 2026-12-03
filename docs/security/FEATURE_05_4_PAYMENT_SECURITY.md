@@ -24,3 +24,8 @@
 ## 4. Secrets & Data Retention
 - No merchant secrets, webhook signing keys, or service-role keys are permitted in `mobile/` or `EXPO_PUBLIC_*` environment variables.
 - Webhook event summaries carry a 90-day `expires_at` retention bound and never store raw card credentials.
+
+## 5. Task 05.4.2 Checkout Session & URL Security
+- **Hosted URL Allowlist:** `validateHostedCheckoutUrl` rejects non-HTTPS schemes, embedded credentials, and untrusted hostnames.
+- **Return Signal Isolation:** Deep-link / browser return flags only trigger a server `getPaymentStatus` refresh and cannot assert payment confirmation.
+- **Privileged Checkout RPCs:** `private.initiate_payment_checkout`, `private.attach_provider_checkout_session`, and `private.get_payment_intent_for_user` are restricted strictly to `service_role`.

@@ -78,6 +78,11 @@ No merchant account or business approval has been provisioned yet. Candidate pro
 
 ---
 
-## 14. Operational Blockers & 15. Feature 05.4.2 Handoff
+## 14. Operational Blockers & 15. Task 05.4.2 & 05.4.3 Handoff
+- **Task 05.4.2 Implemented (Code-Complete; Live Gateway Not Configured):**
+  - **Edge Function (`supabase/functions/booking-payments/`):** Verifies JWT, booking ownership, active `held` status, `hold_expires_at > now()`, server-authoritative amount/currency, and provider readiness before creating a session. Defaults to `UnconfiguredPaymentProvider` + `UnconfiguredPaymentRepository` (`503 NOT_CONFIGURED`).
+  - **Database Procedures (`20261203200000_waymark_checkout_sessions.sql`):** `private.initiate_payment_checkout`, `private.attach_provider_checkout_session`, and `private.get_payment_intent_for_user` (`service_role` only, `pg_catalog`-first `search_path`).
+  - **Mobile Adapter & UI:** `RemotePaymentService` + `validateHostedCheckoutUrl` (HTTPS-only strict provider hostname allowlist) + `mobile/app/booking/checkout.tsx` (**Secure Checkout** screen). Production `createPaymentService()` remains `UnavailablePaymentService` (`Secure payment is not available yet.`).
+  - **Return URL Rule:** Returning from hosted checkout queries `getPaymentStatus` and renders `Payment Pending Verification`; browser returns never mark a payment `succeeded`.
 - **Blockers:** No approved merchant account, no provider API keys, and unconfigured operator/fare authorities.
-- **Task 05.4.2 Handoff:** Implement server-side `booking-payments` Edge Function (`createCheckoutSession`, `getPaymentStatus`) and mobile `checkout.tsx` UI (remaining gated behind `UnavailablePaymentService` until a provider is configured).
+- **Task 05.4.3 Handoff:** Implement signed provider webhook endpoint (`payment-webhooks`), replay protection, late-payment reconciliation for expired holds, and authoritative payment status transitions.

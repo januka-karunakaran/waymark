@@ -16,6 +16,7 @@ export default function BookingLayout() {
         <Stack.Screen name="catalog" options={{ headerShown: false }} />
         <Stack.Screen name="departure/[departureId]" options={{ headerShown: false }} />
         <Stack.Screen name="review" options={{ headerShown: false }} />
+        <Stack.Screen name="checkout" options={{ headerShown: false }} />
       </Stack>
     </BookingReviewProvider>
   );

@@ -8,9 +8,11 @@ import { UnavailablePaymentService } from './UnavailablePaymentService';
 
 export * from './PaymentService';
 export * from './UnavailablePaymentService';
+export * from './RemotePaymentService';
 export * from '../types/paymentTypes';
 export * from '../types/checkoutTypes';
 export * from '../validation/paymentValidation';
+export * from '../validation/checkoutUrlValidation';
 
 /**
  * Production default factory returns UnavailablePaymentService until an approved
