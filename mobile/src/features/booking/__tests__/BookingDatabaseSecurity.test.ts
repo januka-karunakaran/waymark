@@ -40,6 +40,10 @@ describe('Feature 05.1.3 — Booking Database, RLS & Transaction Security Verifi
     rootDir,
     'supabase/tests/feature_05_3_booking_lifecycle.test.sql'
   );
+  const hardeningMigrationPath = path.join(
+    rootDir,
+    'supabase/migrations/20261203150000_waymark_security_definer_hardening.sql'
+  );
 
   let migrationSql: string;
   let rlsTestSql: string;
@@ -47,6 +51,7 @@ describe('Feature 05.1.3 — Booking Database, RLS & Transaction Security Verifi
   let atomicHoldTestSql: string;
   let lifecycleMigrationSql: string;
   let lifecycleTestSql: string;
+  let hardeningMigrationSql: string;
 
   beforeAll(() => {
     expect(fs.existsSync(migrationPath)).toBe(true);
@@ -55,12 +60,14 @@ describe('Feature 05.1.3 — Booking Database, RLS & Transaction Security Verifi
     expect(fs.existsSync(atomicHoldTestPath)).toBe(true);
     expect(fs.existsSync(lifecycleMigrationPath)).toBe(true);
     expect(fs.existsSync(lifecycleTestPath)).toBe(true);
+    expect(fs.existsSync(hardeningMigrationPath)).toBe(true);
     migrationSql = fs.readFileSync(migrationPath, 'utf-8');
     rlsTestSql = fs.readFileSync(rlsTestPath, 'utf-8');
     atomicHoldMigrationSql = fs.readFileSync(atomicHoldMigrationPath, 'utf-8');
     atomicHoldTestSql = fs.readFileSync(atomicHoldTestPath, 'utf-8');
     lifecycleMigrationSql = fs.readFileSync(lifecycleMigrationPath, 'utf-8');
     lifecycleTestSql = fs.readFileSync(lifecycleTestPath, 'utf-8');
+    hardeningMigrationSql = fs.readFileSync(hardeningMigrationPath, 'utf-8');
   });
 
   // ==========================================================================
@@ -274,6 +281,23 @@ describe('Feature 05.1.3 — Booking Database, RLS & Transaction Security Verifi
       expect(lifecycleTestSql).toMatch(/^begin;/m);
       expect(lifecycleTestSql).toMatch(/select plan\(28\);/i);
       expect(lifecycleTestSql).toMatch(/rollback;$/m);
+    });
+  });
+
+  // ==========================================================================
+  // SECTION 6: TASK 05.3.4 SECURITY DEFINER & SCHEMA HARDENING AUDIT
+  // ==========================================================================
+  describe('6. Task 05.3.4 SECURITY DEFINER & Schema Create Hardening', () => {
+    it('TC-05.3.4-DB-01: revokes CREATE on public and private schemas from untrusted roles', () => {
+      expect(hardeningMigrationSql).toMatch(/revoke create on schema public from public, anon, authenticated;/i);
+      expect(hardeningMigrationSql).toMatch(/revoke create on schema private from public, anon, authenticated;/i);
+    });
+
+    it('TC-05.3.4-DB-02: pins pg_catalog first in search_path on all SECURITY DEFINER functions', () => {
+      expect(hardeningMigrationSql).toMatch(/alter function public\.create_reservation_hold[\s\S]*?set search_path = pg_catalog, public, pg_temp;/i);
+      expect(hardeningMigrationSql).toMatch(/alter function private\.cancel_reservation_hold[\s\S]*?set search_path = pg_catalog, public, private, pg_temp;/i);
+      expect(hardeningMigrationSql).toMatch(/alter function private\.expire_reservation_holds[\s\S]*?set search_path = pg_catalog, public, private, pg_temp;/i);
+      expect(hardeningMigrationSql).toMatch(/alter function private\.get_booking_for_user[\s\S]*?set search_path = pg_catalog, public, private, pg_temp;/i);
     });
   });
 });

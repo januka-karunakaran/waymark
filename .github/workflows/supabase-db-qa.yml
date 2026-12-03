@@ -1,0 +1,131 @@
+name: Waymark Supabase DB & Edge Function QA
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/supabase-db-qa.yml'
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/supabase-db-qa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-pgtap-and-concurrency:
+    name: PostgreSQL Migrations, pgTAP & Concurrency
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL and pgTAP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-contrib postgresql-pgtap
+          sudo systemctl start postgresql
+
+      - name: Create isolated test database and bootstrap Supabase roles & auth shim
+        env:
+          DATABASE_URL: postgresql://postgres:waymark_test_password@localhost:5432/waymark_test
+        run: |
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'waymark_test_password';"
+          sudo -u postgres createdb waymark_test
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if not exists (select 1 from pg_roles where rolname = 'anon') then
+              create role anon nologin;
+            end if;
+            if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+              create role authenticated nologin;
+            end if;
+            if not exists (select 1 from pg_roles where rolname = 'service_role') then
+              create role service_role nologin bypassrls;
+            end if;
+          end
+          $$;
+
+          create schema if not exists auth;
+          create table if not exists auth.users (
+            id uuid primary key,
+            email text,
+            raw_user_meta_data jsonb,
+            created_at timestamptz default now(),
+            updated_at timestamptz default now()
+          );
+          create or replace function auth.uid()
+          returns uuid
+          language sql
+          stable
+          as $$
+            select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+          $$;
+          grant usage on schema auth to anon, authenticated, service_role;
+          grant select on auth.users to service_role;
+          SQL
+
+      - name: Apply migrations in dependency order
+        env:
+          DATABASE_URL: postgresql://postgres:waymark_test_password@localhost:5432/waymark_test
+        run: |
+          for file in supabase/migrations/*.sql; do
+            echo "Applying $file..."
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+      - name: Execute Feature 05 pgTAP security, atomic hold & lifecycle suites
+        env:
+          DATABASE_URL: postgresql://postgres:waymark_test_password@localhost:5432/waymark_test
+        run: |
+          set -o pipefail
+          for test_file in \
+            supabase/tests/feature_05_1_booking_security.test.sql \
+            supabase/tests/feature_05_3_atomic_reservation_holds.test.sql \
+            supabase/tests/feature_05_3_booking_lifecycle.test.sql; do
+            echo "Running pgTAP suite: $test_file"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$test_file" | tee /tmp/pgtap_result.out
+            if grep -q "^not ok" /tmp/pgtap_result.out; then
+              echo "pgTAP assertion failed in $test_file"
+              exit 1
+            fi
+          done
+
+      - name: Execute multi-session PostgreSQL concurrency harnesses
+        env:
+          DATABASE_URL: postgresql://postgres:waymark_test_password@localhost:5432/waymark_test
+        run: |
+          bash supabase/tests/concurrency/reservation_concurrency.sh
+          bash supabase/tests/concurrency/cancellation_expiry_concurrency.sh
+
+  edge-function-deno-check:
+    name: Edge Function Type & Module Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Validate booking-reservations Edge Function modules
+        run: |
+          deno check --sloppy-imports --config supabase/functions/booking-reservations/deno.json supabase/functions/booking-reservations/index.ts
