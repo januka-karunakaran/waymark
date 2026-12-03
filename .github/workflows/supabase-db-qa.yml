@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - develop
+      - 'feature/sathu-05-05-*'
     paths:
       - 'supabase/**'
       - '.github/workflows/supabase-db-qa.yml'
@@ -101,7 +102,8 @@ jobs:
             supabase/tests/feature_05_4_checkout_sessions.test.sql \
             supabase/tests/feature_05_4_payment_reconciliation.test.sql \
             supabase/tests/feature_05_4_payment_final_qa.test.sql \
-            supabase/tests/feature_05_5_ticket_foundation.test.sql; do
+            supabase/tests/feature_05_5_ticket_foundation.test.sql \
+            supabase/tests/feature_05_5_ticket_verification.test.sql; do
             echo "Running pgTAP suite: $test_file"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$test_file" | tee /tmp/pgtap_result.out
             if grep -q "^not ok" /tmp/pgtap_result.out; then
@@ -117,6 +119,7 @@ jobs:
           bash supabase/tests/concurrency/reservation_concurrency.sh
           bash supabase/tests/concurrency/cancellation_expiry_concurrency.sh
           bash supabase/tests/concurrency/payment_webhook_concurrency.sh
+          bash supabase/tests/concurrency/ticket_verification_concurrency.sh
 
   edge-function-deno-check:
     name: Edge Function Type & Module Validation
@@ -137,3 +140,4 @@ jobs:
           deno check --sloppy-imports --config supabase/functions/booking-reservations/deno.json supabase/functions/booking-reservations/index.ts
           deno check --sloppy-imports --config supabase/functions/booking-payments/deno.json supabase/functions/booking-payments/index.ts
           deno check --sloppy-imports --config supabase/functions/payment-webhooks/deno.json supabase/functions/payment-webhooks/index.ts
+          deno check --sloppy-imports --config supabase/functions/ticket-verification/deno.json supabase/functions/ticket-verification/index.ts

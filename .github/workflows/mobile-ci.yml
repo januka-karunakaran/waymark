@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - develop
+      - 'feature/sathu-05-05-*'
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-ci.yml'
