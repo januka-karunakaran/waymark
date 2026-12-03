@@ -191,6 +191,16 @@ export class TestDoubleReservationCoordinator implements ReservationTransactionC
     return this.bookings.get(bookingId);
   }
 
+  getInternalState(): {
+    inventories: Map<string, { totalCapacity: number; allocatedCapacity: number; heldCapacity: number }>;
+    bookings: Map<string, AuthoritativeBookingRecord>;
+  } {
+    return {
+      inventories: this.inventories,
+      bookings: this.bookings
+    };
+  }
+
   async executeReservationHold(params: DatabaseReservationParams): Promise<DatabaseReservationOutcome> {
     if (this.simulateDbFailure) {
       return {
@@ -207,10 +217,12 @@ export class TestDoubleReservationCoordinator implements ReservationTransactionC
     if (existing) {
       if (existing.requestHash === params.requestHash) {
         if (existing.status === 'completed') {
-          // Idempotent replay: return existing booking without re-allocating capacity
+          // Idempotent replay: fetch live booking state so terminal transitions
+          // ('cancelled', 'expired') are reflected and never resurrected as 'held'.
+          const liveBooking = this.bookings.get(existing.booking.id) ?? existing.booking;
           return {
             success: true,
-            booking: existing.booking,
+            booking: liveBooking,
             isIdempotentReplay: true
           };
         }

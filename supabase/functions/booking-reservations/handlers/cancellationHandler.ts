@@ -1,6 +1,13 @@
 /**
  * Waymark Mobile — Feature 05.3: Secure Reservation Engine & Booking Lifecycle
- * Task 05.3.1: Reservation Cancellation Handler with Ownership & Transition Checks
+ * Task 05.3.3: Atomic PostgreSQL-Backed Reservation Cancellation Handler
+ *
+ * Security & Integrity Guarantees:
+ * - Removes in-memory production cancellation mutation path.
+ * - Mandates verified JWT user identity (`authenticatedUserId`).
+ * - Rejects client-controlled ownership or status fields.
+ * - Delegates atomic cancellation & held inventory release to `BookingLifecycleService`.
+ * - Fails closed with NOT_CONFIGURED if lifecycle database service is unconfigured.
  */
 
 import {
@@ -8,10 +15,14 @@ import {
   AuthoritativeBookingRecord
 } from '../types';
 import { validateCancelPayload } from '../validation/reservationValidation';
+import {
+  BookingLifecycleService,
+  UnconfiguredBookingLifecycleService
+} from '../services/bookingLifecycle';
 
 export interface CancellationHandlerContext {
   authenticatedUserId: string;
-  bookingStore?: Map<string, AuthoritativeBookingRecord>;
+  lifecycleService?: BookingLifecycleService;
 }
 
 export async function handleCancellation(
@@ -39,52 +50,37 @@ export async function handleCancellation(
     };
   }
 
-  const { bookingId } = validation.data;
+  const { bookingId, reason } = validation.data;
 
-  if (!context.bookingStore) {
+  const lifecycleService = context.lifecycleService ?? new UnconfiguredBookingLifecycleService();
+  if (!lifecycleService.isConfigured()) {
     return {
       success: false,
       error: {
         code: 'NOT_CONFIGURED',
-        message: 'Booking datastore is not configured.'
+        message: 'Booking lifecycle database engine is not configured. Cancellation is unavailable.'
       }
     };
   }
 
-  const record = context.bookingStore.get(bookingId);
+  const outcome = await lifecycleService.cancelHeldReservation({
+    userId: context.authenticatedUserId,
+    bookingId,
+    reason
+  });
 
-  // Ownership check
-  if (!record || record.userId !== context.authenticatedUserId) {
+  if (!outcome.success || !outcome.booking) {
     return {
       success: false,
       error: {
-        code: 'BOOKING_NOT_FOUND',
-        message: `Booking '${bookingId}' was not found or does not belong to the authenticated user.`
+        code: outcome.errorCode || 'SERVICE_UNAVAILABLE',
+        message: outcome.errorMessage || 'Booking cancellation failed.'
       }
     };
   }
-
-  // Lifecycle transition validation
-  if (record.status !== 'held' && record.status !== 'pending_inventory') {
-    return {
-      success: false,
-      error: {
-        code: 'INVALID_STATE_TRANSITION',
-        message: `Cannot cancel booking with current status '${record.status}'. Only held reservations can be cancelled via this endpoint.`
-      }
-    };
-  }
-
-  const updatedRecord: AuthoritativeBookingRecord = {
-    ...record,
-    status: 'cancelled',
-    updatedAt: new Date().toISOString()
-  };
-
-  context.bookingStore.set(bookingId, updatedRecord);
 
   return {
     success: true,
-    data: updatedRecord
+    data: outcome.booking
   };
 }

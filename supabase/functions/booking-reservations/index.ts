@@ -21,9 +21,14 @@ import {
   ReservationTransactionCoordinator,
   UnconfiguredReservationTransactionCoordinator
 } from './services/databaseTransaction';
+import {
+  BookingLifecycleService,
+  UnconfiguredBookingLifecycleService
+} from './services/bookingLifecycle';
 import { handleReservationRequest } from './handlers/reservationHandler';
 import { handleBookingLookup } from './handlers/bookingHandler';
 import { handleCancellation } from './handlers/cancellationHandler';
+import { handleExpireHolds } from './handlers/expiryHandler';
 import { handleReadiness } from './handlers/readinessHandler';
 
 export const CORS_HEADERS = {
@@ -36,8 +41,23 @@ export interface EdgeFunctionContext {
   fareAuthority?: ServerFareAuthority;
   operatorAuthority?: ServerOperatorAuthority;
   transactionCoordinator?: ReservationTransactionCoordinator;
+  lifecycleService?: BookingLifecycleService;
   bookingStore?: Map<string, AuthoritativeBookingRecord>;
   jwtVerifier?: (authHeader: string | null) => Promise<{ userId: string | null; error?: string }>;
+  workerVerifier?: (authHeader: string | null) => Promise<{ isAuthorized: boolean; error?: string }>;
+}
+
+/**
+ * Default worker verifier fails closed.
+ * Scheduled expiration workers must supply a verified service_role / cron secret verifier.
+ */
+export async function defaultWorkerVerifier(
+  _authHeader: string | null
+): Promise<{ isAuthorized: boolean; error?: string }> {
+  return {
+    isAuthorized: false,
+    error: 'Trusted server worker authorization is not configured for hold expiration.'
+  };
 }
 
 /**
@@ -121,6 +141,7 @@ export async function processReservationHttpRequest(
     const fareAuthority = contextOverrides?.fareAuthority ?? new UnconfiguredFareAuthority();
     const operatorAuthority = contextOverrides?.operatorAuthority ?? new UnconfiguredOperatorAuthority();
     const transactionCoordinator = contextOverrides?.transactionCoordinator ?? new UnconfiguredReservationTransactionCoordinator();
+    const lifecycleService = contextOverrides?.lifecycleService ?? new UnconfiguredBookingLifecycleService();
     const bookingStore = contextOverrides?.bookingStore;
 
     // Readiness action is public
@@ -131,6 +152,26 @@ export async function processReservationHttpRequest(
         transactionCoordinator
       });
       return { status: 200, headers: jsonHeaders, body: JSON.stringify(outcome) };
+    }
+
+    // Trusted worker action: expire_holds (never callable by mobile user JWTs)
+    if (envelope.action === 'expire_holds') {
+      const workerVerifier = contextOverrides?.workerVerifier ?? defaultWorkerVerifier;
+      const workerAuth = await workerVerifier(authHeader);
+      const result = await handleExpireHolds(envelope.payload, {
+        workerAuthorized: workerAuth.isAuthorized,
+        lifecycleService
+      });
+      const status = result.success
+        ? 200
+        : result.error.code === 'UNAUTHORIZED'
+        ? 401
+        : result.error.code === 'NOT_CONFIGURED'
+        ? 503
+        : result.error.code === 'SERVICE_UNAVAILABLE'
+        ? 500
+        : 400;
+      return { status, headers: jsonHeaders, body: JSON.stringify(result) };
     }
 
     // All other operations REQUIRE authentication
@@ -177,18 +218,40 @@ export async function processReservationHttpRequest(
       case 'get_booking': {
         const result = await handleBookingLookup(envelope.payload, {
           authenticatedUserId,
-          bookingStore
+          lifecycleService
         });
-        const status = result.success ? 200 : result.error.code === 'BOOKING_NOT_FOUND' ? 404 : 400;
+        const status = result.success
+          ? 200
+          : result.error.code === 'UNAUTHORIZED'
+          ? 401
+          : result.error.code === 'BOOKING_NOT_FOUND'
+          ? 404
+          : result.error.code === 'NOT_CONFIGURED'
+          ? 503
+          : result.error.code === 'SERVICE_UNAVAILABLE'
+          ? 500
+          : 400;
         return { status, headers: jsonHeaders, body: JSON.stringify(result) };
       }
 
       case 'cancel': {
         const result = await handleCancellation(envelope.payload, {
           authenticatedUserId,
-          bookingStore
+          lifecycleService
         });
-        const status = result.success ? 200 : result.error.code === 'BOOKING_NOT_FOUND' ? 404 : 400;
+        const status = result.success
+          ? 200
+          : result.error.code === 'UNAUTHORIZED'
+          ? 401
+          : result.error.code === 'BOOKING_NOT_FOUND'
+          ? 404
+          : result.error.code === 'INVALID_STATE_TRANSITION'
+          ? 409
+          : result.error.code === 'NOT_CONFIGURED'
+          ? 503
+          : result.error.code === 'SERVICE_UNAVAILABLE'
+          ? 500
+          : 400;
         return { status, headers: jsonHeaders, body: JSON.stringify(result) };
       }
 
