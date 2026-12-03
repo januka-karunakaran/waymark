@@ -39,5 +39,6 @@
   - `mobile/app/booking/tickets.tsx` (**My Tickets** — truthful unavailable/empty state when unconfigured).
   - `mobile/app/booking/tickets/[ticketId].tsx` (**Ticket Details** — displays QR credential only for persisted `valid` tickets; hides/disables QR for `used`, `void`, `cancelled`, or `refunded` tickets).
 
-## 7. Task 05.5.4 Handoff (Ticketing Security & Final QA)
-- Perform end-to-end Feature 05.1–05.5 security, concurrency, pgTAP, and accessibility QA and produce `docs/qa/FEATURE_05_5_TICKETING_FINAL_QA.md`.
+## 7. Task 05.5.4 Final Integration QA & Feature 05.1–05.5 Alignment
+- **End-to-End Integration QA (`mobile/src/features/tickets/__tests__/Feature055IntegrationQA.test.tsx` & `supabase/tests/feature_05_5_ticket_final_qa.test.sql`):** Verifies fail-closed defaults, booking/payment/operator eligibility, ECDSA P-256 verification, atomic consumption, revocation, owner-scoped history (`get_my_booking_history`), and guest/cross-user isolation.
+- **Classification:** `FEATURE 05.5 — DIGITAL TICKETING CODE COMPLETE; REAL ISSUANCE NOT CONFIGURED` (`PRODUCTION BOARDING TICKETS — DISABLED`).
