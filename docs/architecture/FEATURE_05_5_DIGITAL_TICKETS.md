@@ -31,6 +31,13 @@
 - **Atomic Single-Use Consumption & Revocation (`20261203250000_waymark_ticket_verification_lifecycle.sql`):** `private.consume_digital_ticket(...)` locks `public.digital_tickets` `FOR UPDATE` so concurrent scanners cannot double-consume a single-use ticket (`ALREADY_USED` + `duplicate_scan` audit). `private.revoke_digital_ticket(...)` performs idempotent, auditable server-side revocation (`void`) without triggering automatic payment refunds.
 - **Offline Limitation:** Offline QR verification is **DISABLED** because revocation freshness and single-use anti-replay cannot be guaranteed without an operational scanner sync protocol.
 
-## 6. Task 05.5.3 Handoff (Booking History & My Tickets UI)
-- Build authenticated owner-scoped booking history queries, My Bookings / Booking Details / My Tickets / Ticket Details Expo Router screens, and fail-closed QR presentation rules.
-- **Blockers:** Approved operator issuing authority, KMS/server-only signing keys, and deployed Supabase ticketing Edge Functions.
+## 6. Task 05.5.3 Booking History & My Tickets UI
+- **History Backend (`20261203260000_waymark_booking_history_queries.sql` & `BookingHistoryService.ts`):** `public.get_my_booking_history(p_cursor, p_limit)` enforces `auth.uid()` owner-scoping and deterministic `(created_at desc, id desc)` pagination (`1..50`). Production `createBookingHistoryService()` defaults to `UnavailableBookingHistoryService` (`NOT_CONFIGURED`).
+- **Mobile Routes:**
+  - `mobile/app/booking/history.tsx` (**My Bookings** — `FlatList` with `RefreshControl`, pagination, guest guard, empty/error states, and epoch-based stale-response isolation on account switch/logout).
+  - `mobile/app/booking/history/[bookingId].tsx` (**Booking Details** — distinguishes `held`, `awaiting_payment`, `Paid — Awaiting Operator Confirmation`, `confirmed`, `ticket_issued`, `expired`, and `cancelled`).
+  - `mobile/app/booking/tickets.tsx` (**My Tickets** — truthful unavailable/empty state when unconfigured).
+  - `mobile/app/booking/tickets/[ticketId].tsx` (**Ticket Details** — displays QR credential only for persisted `valid` tickets; hides/disables QR for `used`, `void`, `cancelled`, or `refunded` tickets).
+
+## 7. Task 05.5.4 Handoff (Ticketing Security & Final QA)
+- Perform end-to-end Feature 05.1–05.5 security, concurrency, pgTAP, and accessibility QA and produce `docs/qa/FEATURE_05_5_TICKETING_FINAL_QA.md`.
