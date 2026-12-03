@@ -99,7 +99,8 @@ jobs:
             supabase/tests/feature_05_3_booking_lifecycle.test.sql \
             supabase/tests/feature_05_4_payment_security.test.sql \
             supabase/tests/feature_05_4_checkout_sessions.test.sql \
-            supabase/tests/feature_05_4_payment_reconciliation.test.sql; do
+            supabase/tests/feature_05_4_payment_reconciliation.test.sql \
+            supabase/tests/feature_05_4_payment_final_qa.test.sql; do
             echo "Running pgTAP suite: $test_file"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$test_file" | tee /tmp/pgtap_result.out
             if grep -q "^not ok" /tmp/pgtap_result.out; then
@@ -114,6 +115,7 @@ jobs:
         run: |
           bash supabase/tests/concurrency/reservation_concurrency.sh
           bash supabase/tests/concurrency/cancellation_expiry_concurrency.sh
+          bash supabase/tests/concurrency/payment_webhook_concurrency.sh
 
   edge-function-deno-check:
     name: Edge Function Type & Module Validation
