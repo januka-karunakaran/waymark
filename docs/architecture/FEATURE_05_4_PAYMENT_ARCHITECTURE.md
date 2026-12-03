@@ -88,5 +88,24 @@ No merchant account or business approval has been provisioned yet. Candidate pro
   - **Webhook Edge Function (`supabase/functions/payment-webhooks/`):** Accepts raw HTTP POST bodies, enforces payload size limits (`MAX_WEBHOOK_PAYLOAD_BYTES`), verifies provider signatures against the raw body before JSON parsing, checks `environment` and `eventTimestamp` replay windows, hashes payloads (`SHA-256`), and delegates transactional reconciliation to the database. Defaults to `UnconfiguredWebhookVerifier`, `UnconfiguredWebhookEventRepository`, and `UnconfiguredPaymentStatusReconciler` (`503 NOT_CONFIGURED`).
   - **Database Reconciliation (`20261203220000_waymark_payment_reconciliation.sql`):** Adds `event_hash varchar(64)` to `public.payment_webhook_events` and implements `private.reconcile_payment_webhook_event(...)` (`SECURITY DEFINER`, `set search_path = pg_catalog, public, private, pg_temp`, `service_role` execute-only). Enforces transactional event deduplication, conflicting payload rejection (`IDEMPOTENCY_CONFLICT`), amount/currency mismatch quarantine (`reconciliation_required`), out-of-order regression protection, and late-payment handling for expired/cancelled holds (`late_payment_hold_expired` without resurrecting inventory holds or auto-confirming bookings).
   - **Checkout UI Status Sync:** `mobile/app/booking/checkout.tsx` renders `reconciliation_required` and `succeeded` (`Payment Verified — Awaiting Operator Confirmation`) distinctly without issuing digital tickets or confirming bookings client-side.
-- **Blockers:** No approved merchant account, no provider API keys, and unconfigured operator/fare authorities.
-- **Task 05.4.4 Handoff:** Execute end-to-end payment security, webhook/reconciliation QA, accessibility audit, and final Feature 05.4 integration verification before Feature 05.5.
+- **Task 05.4.4 Final QA & Hardening Implemented (Code-Complete; Live Gateway Not Configured):**
+  - **Concurrent Webhook Race Fix (`20261203230000_waymark_payment_webhook_race_fix.sql`):** Replaced broad `unique_violation` exception catching with targeted `ON CONFLICT (provider_code, provider_event_id) DO NOTHING`. Competing sessions re-read the committed `event_hash` under `READ COMMITTED` and enforce `IDEMPOTENCY_CONFLICT` when hashes differ.
+  - **Architecture Diagram (End-to-End Flow):**
+    ```text
+    Mobile Client (UnavailablePaymentService in prod | SecureCheckoutScreen)
+        │  JWT + idempotencyKey (no client price authority)
+        ▼
+    supabase/functions/booking-payments (UnconfiguredPaymentProvider by default)
+        │  service_role RPCs (pg_catalog-first search_path)
+        ▼
+    PostgreSQL (payment_intents, booking_reservations) ◄── Row-level FOR UPDATE locks
+        ▲
+        │  service_role RPC (private.reconcile_payment_webhook_event)
+    supabase/functions/payment-webhooks (UnconfiguredWebhookVerifier by default)
+        ▲
+        │  Raw HTTP POST + Provider Signature (no JWT; fail-closed 503 until configured)
+    External Payment Provider (NOT CONFIGURED)
+    ```
+  - **Deployment & Operational Readiness:** Live payment collection remains **DISABLED**. Deploying to production requires approved merchant credentials, provider-specific raw-body signature verification, Supabase Edge Function deployment, scheduled hold-expiry execution, and operator reservation confirmation integration.
+  - **Feature 05.5 Handoff (Digital Tickets & Booking History):** Ticket issuance requires a persisted `booking_reservations` row, genuine operator confirmation, verified payment (`succeeded`) where required, server-side ticket generation with unique signed QR credentials, expiration/revocation support, and private user-owned booking history queries. Local QR generation must never be presented as an authorized transport ticket.
+- **Blockers:** No approved merchant account, no provider API keys, unconfigured operator/fare authorities, and unverified Supabase staging deployment.
