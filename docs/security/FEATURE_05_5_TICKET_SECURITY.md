@@ -13,7 +13,13 @@
 - `validateNoClientSigningSecrets()` rejects private keys, HMAC secrets, or service-role keys in client payloads.
 - Locally generated QR artwork or unverified booking IDs must never be presented as genuine boarding passes.
 
-## 4. Remaining Security Blockers
+## 4. Task 05.5.2 Cryptographic Verification, Replay & Revocation Security
+- **Algorithm & Key Pinning:** Only `ES256` asymmetric signatures are accepted; `alg: none`, unknown `kid`, and `compromised` keys are rejected before any ticket state transition.
+- **Scanner Authorization:** `verifyTicketHandler` requires an authenticated `ScannerAuthority` and never trusts client-supplied `isTrustedScanner`, `role`, or `operatorId` flags.
+- **Single-Use Anti-Replay:** Static QR payloads can be copied, so `private.consume_digital_ticket` acquires a row-level `FOR UPDATE` lock and transitions `valid -> used` atomically; concurrent or repeated scans receive `ALREADY_USED` and log `duplicate_scan`.
+- **Revocation Isolation:** `private.revoke_digital_ticket` is `service_role`-only, idempotent, and decoupled from payment refunds.
+
+## 5. Remaining Security Blockers
 - No approved transport operator issuing authority or live operator confirmation API.
 - No production KMS/server signing key provisioning or deployed ticketing Edge Functions.
-- Live digital ticket issuance remains **DISABLED**.
+- Live digital ticket issuance and offline verification remain **DISABLED**.

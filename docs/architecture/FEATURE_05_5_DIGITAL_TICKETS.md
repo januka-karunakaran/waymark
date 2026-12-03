@@ -25,6 +25,12 @@
 - `public.ticket_verification_events`: Server-only verification/scan audit log.
 - **Unique Constraints:** Prevent duplicate issuance per `(booking_id, entitlement_key)`, duplicate `(issuing_authority, operator_ticket_ref)`, duplicate `credential_digest`, and reuse of `(booking_id, entitlement_key, credential_version)`.
 
-## 5. Task 05.5.2 Handoff (Signed QR Verification & Revocation)
-- Implement signed credential format (issuer, credential ID, booking/ticket linkage, audience, validity window, key ID, algorithm allowlist), server-side verification endpoint, single-use atomic consumption, and authorized revocation.
+## 5. Task 05.5.2 Signed QR Credentials, Verification & Revocation
+- **Credential Format (`supabase/functions/ticket-verification/crypto/credentialCrypto.ts`):** Compact JWS signed with ECDSA P-256 (`ES256` allowlist only; rejects `alg: none`, `HS256`, etc.) carrying `iss`, `aud`, `sub` (ticket ID), `jti`, `bkg`, `dep`, `ent`, `ver`, `iat`, `nbf`, and `exp`.
+- **Key Management:** `KeyRegistry` resolves public verification keys by `(issuer, kid)` and rejects `compromised` or unknown keys. Production defaults to `UnconfiguredKeyRegistry` and `UnconfiguredScannerAuthority`.
+- **Atomic Single-Use Consumption & Revocation (`20261203250000_waymark_ticket_verification_lifecycle.sql`):** `private.consume_digital_ticket(...)` locks `public.digital_tickets` `FOR UPDATE` so concurrent scanners cannot double-consume a single-use ticket (`ALREADY_USED` + `duplicate_scan` audit). `private.revoke_digital_ticket(...)` performs idempotent, auditable server-side revocation (`void`) without triggering automatic payment refunds.
+- **Offline Limitation:** Offline QR verification is **DISABLED** because revocation freshness and single-use anti-replay cannot be guaranteed without an operational scanner sync protocol.
+
+## 6. Task 05.5.3 Handoff (Booking History & My Tickets UI)
+- Build authenticated owner-scoped booking history queries, My Bookings / Booking Details / My Tickets / Ticket Details Expo Router screens, and fail-closed QR presentation rules.
 - **Blockers:** Approved operator issuing authority, KMS/server-only signing keys, and deployed Supabase ticketing Edge Functions.
