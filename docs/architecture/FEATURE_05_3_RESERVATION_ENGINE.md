@@ -4,11 +4,11 @@
 **Document:** `docs/architecture/FEATURE_05_3_RESERVATION_ENGINE.md`
 **Milestone:** Feature 05 — Ticketing, Booking & Payments
 **Subfeature:** 05.3 — Secure Reservation Engine, Inventory Allocation & Booking Lifecycle
-**Task:** 05.3.2 — Atomic Inventory Holds, PostgreSQL Transactions & Idempotency
+**Task:** 05.3.3 — Cancellation, Hold Expiry & Booking Lifecycle
 **Owner:** Sathu (`Sathurjanv23` / `sathurjanv.23@uom.lk`)
 **Reviewer:** Janu (`januka-karunakaran` / `karunakaranj.23@uom.lk`)
-**Status:** CODE COMPLETE · TASK 05.3.2 VERIFIED (LIVE OPERATOR PENDING)
-**Date:** November 28, 2026
+**Status:** CODE COMPLETE · TASK 05.3.3 VERIFIED (DATABASE EXECUTION PENDING; LIVE OPERATOR PENDING)
+**Date:** December 3, 2026
 
 ---
 
@@ -110,9 +110,10 @@ The mobile client interacts with the backend via `RemoteBookingService`:
 ## 6. Known Blockers & Production Operational Status
 
 > [!IMPORTANT]
-> **CODE COMPLETE BUT LIVE OPERATOR INTEGRATION PENDING**
+> **CODE COMPLETE BUT LIVE OPERATOR INTEGRATION & SCHEDULING PENDING**
 >
 > 1. **Live Transport Operators:** The repository lacks contracted integration with live railway, airline, or bus dispatchers.
 > 2. **Authoritative Fare Authority:** Real-time dynamic quotation engines are unconfigured in production.
 > 3. **Production Booking Status:** The reservation engine is architecturally established and verified with authorized test fixtures, but live production reservations remain **safely disabled** via `UnavailableBookingService`.
-> 4. **Task 05.3.2 Code Complete:** Atomic inventory hold locks and database transaction procedures are implemented in `supabase/migrations/20261128100000_waymark_atomic_reservation_holds.sql` and coordinated via `ReservationTransactionCoordinator`. Next task: 05.3.3.
+> 4. **Task 05.3.3 Code Complete:** Atomic cancellation, hold expiration, and authoritative booking lookup are implemented in `supabase/migrations/20261203120000_waymark_booking_lifecycle.sql` and `supabase/functions/booking-reservations/services/bookingLifecycle.ts`.
+> 5. **Automatic Production Hold Expiration:** **NOT CONFIGURED** (intended schedule: every 1 minute via Supabase Cron / trusted scheduled Edge Function invoking `expire_holds` with `service_role` authorization; no scheduler secrets committed). Next task: 05.3.4.

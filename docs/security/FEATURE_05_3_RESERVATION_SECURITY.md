@@ -85,6 +85,39 @@ Task 05.3.2 completely eliminates the false-success in-memory path identified in
 
 ---
 
-## 4. Conclusion & Sign-Off
+## 4. Task 05.3.3 — Cancellation, Hold Expiry & Booking Lifecycle Security Addendum
 
-Task 05.3.2 successfully bridges mobile booking UI workflows with robust PostgreSQL transactional safety. All domain invariants, security boundaries, and concurrency rules are fully enforced.
+### 4.1 In-Memory Cancellation & Retrieval Remediation
+- **Removed Production In-Memory Path:** `cancellationHandler.ts`, `bookingHandler.ts`, and `index.ts` no longer read or mutate `bookingStore` in production. Both actions require a configured `BookingLifecycleService` and fail closed with `503 NOT_CONFIGURED` when unconfigured.
+- **Authoritative Retrieval:** `get_booking` delegates to `private.get_booking_for_user(p_user_id, p_booking_id)` via `service_role` and enforces `user_id = p_user_id` with anti-enumeration (`404 BOOKING_NOT_FOUND`).
+
+### 4.2 Booking Lifecycle State Machine & Exactly-Once Inventory Release
+- **Supported Task 05.3.3 Transitions:**
+  - `held -> cancelled` (atomically releases `passenger_count` from `departure_inventory.held_capacity` exactly once).
+  - `pending_inventory -> cancelled` (transitions status without decrementing `held_capacity` because no inventory hold was allocated).
+  - `held -> expired` (transitions overdue holds where `hold_expires_at <= now()` and releases `held_capacity` once).
+- **Protected / Rejected Transitions:** Repeated cancellation of `cancelled` or `expired` bookings, or cancellation of `confirmed`, `ticket_issued`, `awaiting_payment`, or `refunded` bookings, returns `409 INVALID_STATE_TRANSITION` with zero inventory mutation. No fake payment confirmation, refund, or ticket issuance is implemented.
+
+### 4.3 Concurrency, Lock Ordering & Race Safety
+- **Deadlock-Free Lock Order:** Both `private.cancel_reservation_hold` and `private.expire_reservation_holds` acquire locks in the strict order: `public.booking_reservations` -> `public.departure_inventory`.
+- **Two-Worker Expiry Safety:** `private.expire_reservation_holds` uses `FOR UPDATE OF b SKIP LOCKED` in bounded batches (`1..500`) with per-row subtransaction `BEGIN ... EXCEPTION WHEN OTHERS` blocks so missing inventory rolls back cleanly without corrupting other holds.
+- **Cancellation vs Expiry Races:** Whichever transaction locks `booking_reservations` first transitions the row to its terminal state (`cancelled` or `expired`) and releases `held_capacity` once; the losing transaction observes the terminal state and performs zero inventory release.
+
+### 4.4 Idempotency After Terminal Transitions
+- `public.create_reservation_hold` was updated additively in `supabase/migrations/20261203120000_waymark_booking_lifecycle.sql` so idempotent replays look up the live `public.booking_reservations` row instead of returning a stale cached `held` payload. Cancelled or expired bookings are never resurrected.
+
+### 4.5 Schema Isolation, RPC Privileges & Scheduling Status
+- **Isolated `private` Schema:** `private.cancel_reservation_hold`, `private.expire_reservation_holds`, and `private.get_booking_for_user` reside in `private` schema (`REVOKE ALL ON SCHEMA private FROM public, anon, authenticated; GRANT USAGE ON SCHEMA private TO service_role;`) and use `SECURITY DEFINER SET search_path = public, private, pg_temp`.
+- **Worker Authorization:** The `expire_holds` Edge Function action fails closed (`401 UNAUTHORIZED`) unless a trusted `workerVerifier` authorizes the caller.
+- **Automatic Production Hold Expiration:** **NOT CONFIGURED** (intended schedule: 1-minute Supabase Cron / trusted scheduled Edge Function).
+- **PostgreSQL & Concurrency Verification Status:**
+  - Static SQL/AST & Jest test doubles: **VERIFIED** (`BookingLifecycleBackend.test.ts`, `BookingDatabaseSecurity.test.ts`).
+  - Live PostgreSQL pgTAP execution (`supabase/tests/feature_05_3_booking_lifecycle.test.sql`, 28 assertions): **BLOCKED: LOCAL DOCKER / SUPABASE TOOLING UNAVAILABLE**.
+  - True multi-session PostgreSQL concurrency verification: **NOT TESTED** (blocked on local PostgreSQL tooling).
+- **Task 05.3.4 Handoff:** Live operator/fare integration, production scheduler deployment, and end-to-end PostgreSQL concurrency verification remain for Task 05.3.4.
+
+---
+
+## 5. Conclusion & Sign-Off
+
+Task 05.3.2 and Task 05.3.3 establish the atomic reservation hold, cancellation, hold expiration, and lifecycle retrieval architecture. All domain invariants, security boundaries, and fail-closed defaults are enforced in code; live PostgreSQL execution and production scheduling remain pending deployment.

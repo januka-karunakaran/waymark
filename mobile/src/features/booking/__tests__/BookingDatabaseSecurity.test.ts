@@ -32,21 +32,35 @@ describe('Feature 05.1.3 — Booking Database, RLS & Transaction Security Verifi
     rootDir,
     'supabase/tests/feature_05_3_atomic_reservation_holds.test.sql'
   );
+  const lifecycleMigrationPath = path.join(
+    rootDir,
+    'supabase/migrations/20261203120000_waymark_booking_lifecycle.sql'
+  );
+  const lifecycleTestPath = path.join(
+    rootDir,
+    'supabase/tests/feature_05_3_booking_lifecycle.test.sql'
+  );
 
   let migrationSql: string;
   let rlsTestSql: string;
   let atomicHoldMigrationSql: string;
   let atomicHoldTestSql: string;
+  let lifecycleMigrationSql: string;
+  let lifecycleTestSql: string;
 
   beforeAll(() => {
     expect(fs.existsSync(migrationPath)).toBe(true);
     expect(fs.existsSync(rlsTestPath)).toBe(true);
     expect(fs.existsSync(atomicHoldMigrationPath)).toBe(true);
     expect(fs.existsSync(atomicHoldTestPath)).toBe(true);
+    expect(fs.existsSync(lifecycleMigrationPath)).toBe(true);
+    expect(fs.existsSync(lifecycleTestPath)).toBe(true);
     migrationSql = fs.readFileSync(migrationPath, 'utf-8');
     rlsTestSql = fs.readFileSync(rlsTestPath, 'utf-8');
     atomicHoldMigrationSql = fs.readFileSync(atomicHoldMigrationPath, 'utf-8');
     atomicHoldTestSql = fs.readFileSync(atomicHoldTestPath, 'utf-8');
+    lifecycleMigrationSql = fs.readFileSync(lifecycleMigrationPath, 'utf-8');
+    lifecycleTestSql = fs.readFileSync(lifecycleTestPath, 'utf-8');
   });
 
   // ==========================================================================
@@ -222,6 +236,44 @@ describe('Feature 05.1.3 — Booking Database, RLS & Transaction Security Verifi
       expect(atomicHoldTestSql).toMatch(/^begin;/m);
       expect(atomicHoldTestSql).toMatch(/select plan\(32\);/i);
       expect(atomicHoldTestSql).toMatch(/rollback;$/m);
+    });
+  });
+
+  // ==========================================================================
+  // SECTION 5: TASK 05.3.3 BOOKING LIFECYCLE & HOLD EXPIRY MIGRATION AUDIT
+  // ==========================================================================
+  describe('5. Task 05.3.3 Booking Lifecycle & Hold Expiry Security Audit', () => {
+    it('TC-05.3.3-DB-01: verifies private schema isolation and restricted usage grants', () => {
+      expect(lifecycleMigrationSql).toMatch(/create schema if not exists private;/i);
+      expect(lifecycleMigrationSql).toMatch(/revoke all on schema private from public, anon, authenticated;/i);
+      expect(lifecycleMigrationSql).toMatch(/grant usage on schema private to service_role;/i);
+    });
+
+    it('TC-05.3.3-DB-02: verifies cancel_reservation_hold, expire_reservation_holds, and get_booking_for_user use security definer with safe search_path', () => {
+      expect(lifecycleMigrationSql).toMatch(/create or replace function private\.cancel_reservation_hold/i);
+      expect(lifecycleMigrationSql).toMatch(/create or replace function private\.expire_reservation_holds/i);
+      expect(lifecycleMigrationSql).toMatch(/create or replace function private\.get_booking_for_user/i);
+      expect(lifecycleMigrationSql).toMatch(/set search_path = public, private, pg_temp/i);
+    });
+
+    it('TC-05.3.3-DB-03: verifies EXECUTE privileges on all private lifecycle functions are revoked from client roles and granted strictly to service_role', () => {
+      expect(lifecycleMigrationSql).toMatch(/revoke all on function private\.cancel_reservation_hold\(uuid, uuid, text\) from public, anon, authenticated;/i);
+      expect(lifecycleMigrationSql).toMatch(/grant execute on function private\.cancel_reservation_hold\(uuid, uuid, text\) to service_role;/i);
+      expect(lifecycleMigrationSql).toMatch(/revoke all on function private\.expire_reservation_holds\(integer\) from public, anon, authenticated;/i);
+      expect(lifecycleMigrationSql).toMatch(/grant execute on function private\.expire_reservation_holds\(integer\) to service_role;/i);
+      expect(lifecycleMigrationSql).toMatch(/revoke all on function private\.get_booking_for_user\(uuid, uuid\) from public, anon, authenticated;/i);
+      expect(lifecycleMigrationSql).toMatch(/grant execute on function private\.get_booking_for_user\(uuid, uuid\) to service_role;/i);
+    });
+
+    it('TC-05.3.3-DB-04: verifies consistent lock ordering and FOR UPDATE SKIP LOCKED in expiry worker', () => {
+      expect(lifecycleMigrationSql).toMatch(/for update of b skip locked/i);
+      expect(lifecycleMigrationSql).toMatch(/select \* into v_booking\s+from public\.booking_reservations\s+where id = p_booking_id\s+for update;/i);
+    });
+
+    it('TC-05.3.3-DB-05: verifies pgTAP booking lifecycle test suite executes in transaction with rollback and 28 assertions', () => {
+      expect(lifecycleTestSql).toMatch(/^begin;/m);
+      expect(lifecycleTestSql).toMatch(/select plan\(28\);/i);
+      expect(lifecycleTestSql).toMatch(/rollback;$/m);
     });
   });
 });

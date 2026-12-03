@@ -171,8 +171,9 @@ export function validateReservationPayload(
 export function validateBookingLookupPayload(
   rawInput: unknown
 ): ValidationResult<BookingLookupPayload> {
-  if (typeof rawInput !== 'object' || rawInput === null) {
-    return { isValid: false, error: 'Request body must be a valid JSON object.' };
+  const forbiddenCheck = assertNoForbiddenFields(rawInput);
+  if (!forbiddenCheck.isValid) {
+    return { isValid: false, error: forbiddenCheck.error };
   }
   const data = rawInput as Record<string, unknown>;
 

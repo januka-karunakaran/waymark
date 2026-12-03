@@ -39,6 +39,9 @@ import {
   UnconfiguredReservationTransactionCoordinator
 } from '../../../../../supabase/functions/booking-reservations/services/databaseTransaction';
 import {
+  TestDoubleBookingLifecycleService
+} from '../../../../../supabase/functions/booking-reservations/services/bookingLifecycle';
+import {
   AuthoritativeBookingRecord
 } from '../../../../../supabase/functions/booking-reservations/types';
 import { BookableDeparture } from '../types/bookingTypes';
@@ -107,6 +110,7 @@ describe('Feature 05.3.1 — Backend Reservation Engine Foundation & Security Te
   let fareAuthority: RegistryFareAuthority;
   let operatorAuthority: RegistryOperatorAuthority;
   let transactionCoordinator: TestDoubleReservationCoordinator;
+  let lifecycleService: TestDoubleBookingLifecycleService;
   let bookingStore: Map<string, AuthoritativeBookingRecord>;
   let testContext: EdgeFunctionContext;
 
@@ -121,12 +125,16 @@ describe('Feature 05.3.1 — Backend Reservation Engine Foundation & Security Te
         'dep-colombo-kandy-101': { totalCapacity: 50, allocatedCapacity: 0, heldCapacity: 0 }
       }
     });
+    lifecycleService = new TestDoubleBookingLifecycleService({
+      transactionCoordinator
+    });
     bookingStore = new Map();
 
     testContext = {
       fareAuthority,
       operatorAuthority,
       transactionCoordinator,
+      lifecycleService,
       bookingStore,
       jwtVerifier: mockAuthorizedJwtVerifier
     };
@@ -708,7 +716,7 @@ describe('Feature 05.3.1 — Backend Reservation Engine Foundation & Security Te
         },
         testContext
       );
-      expect(repeatCancelRes.status).toBe(400);
+      expect(repeatCancelRes.status).toBe(409);
       expect(JSON.parse(repeatCancelRes.body).error.code).toBe('INVALID_STATE_TRANSITION');
     });
   });

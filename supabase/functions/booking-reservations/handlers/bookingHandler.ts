@@ -1,6 +1,6 @@
 /**
  * Waymark Mobile — Feature 05.3: Secure Reservation Engine & Booking Lifecycle
- * Task 05.3.1: Booking Lookup Handler with Strict Ownership Enforcement
+ * Task 05.3.3: Authoritative PostgreSQL-Backed Booking Lookup Handler
  */
 
 import {
@@ -8,10 +8,14 @@ import {
   AuthoritativeBookingRecord
 } from '../types';
 import { validateBookingLookupPayload } from '../validation/reservationValidation';
+import {
+  BookingLifecycleService,
+  UnconfiguredBookingLifecycleService
+} from '../services/bookingLifecycle';
 
 export interface BookingHandlerContext {
   authenticatedUserId: string;
-  bookingStore?: Map<string, AuthoritativeBookingRecord>;
+  lifecycleService?: BookingLifecycleService;
 }
 
 export async function handleBookingLookup(
@@ -41,31 +45,34 @@ export async function handleBookingLookup(
 
   const { bookingId } = validation.data;
 
-  if (!context.bookingStore) {
+  const lifecycleService = context.lifecycleService ?? new UnconfiguredBookingLifecycleService();
+  if (!lifecycleService.isConfigured()) {
     return {
       success: false,
       error: {
         code: 'NOT_CONFIGURED',
-        message: 'Booking datastore is not configured.'
+        message: 'Booking lifecycle database engine is not configured. Booking retrieval is unavailable.'
       }
     };
   }
 
-  const record = context.bookingStore.get(bookingId);
+  const outcome = await lifecycleService.getBooking({
+    userId: context.authenticatedUserId,
+    bookingId
+  });
 
-  // If record does not exist OR belongs to another user, return BOOKING_NOT_FOUND to prevent enumeration
-  if (!record || record.userId !== context.authenticatedUserId) {
+  if (!outcome.success || !outcome.booking) {
     return {
       success: false,
       error: {
-        code: 'BOOKING_NOT_FOUND',
-        message: `Booking '${bookingId}' was not found or does not belong to the authenticated user.`
+        code: outcome.errorCode || 'BOOKING_NOT_FOUND',
+        message: outcome.errorMessage || `Booking '${bookingId}' was not found or does not belong to the authenticated user.`
       }
     };
   }
 
   return {
     success: true,
-    data: record
+    data: outcome.booking
   };
 }

@@ -7,7 +7,7 @@ import { BookingStatus, PassengerInput } from '../../../mobile/src/features/book
 import { CurrencyCode, FareClass } from '../../../mobile/src/features/booking/types/fareTypes';
 import { BookingErrorCode } from '../../../mobile/src/features/booking/services/BookingService';
 
-export type ReservationAction = 'reserve' | 'get_booking' | 'cancel' | 'readiness';
+export type ReservationAction = 'reserve' | 'get_booking' | 'cancel' | 'expire_holds' | 'readiness';
 
 export interface ReservationRequestPayload {
   departureId: string;
@@ -25,6 +25,18 @@ export interface BookingLookupPayload {
 export interface CancelReservationPayload {
   bookingId: string;
   reason?: string;
+}
+
+export interface ExpireHoldsPayload {
+  batchLimit?: number;
+}
+
+export interface ExpireHoldsResult {
+  expiredCount: number;
+  releasedSeats: number;
+  failedCount: number;
+  expiredBookingIds: string[];
+  processedAt: string;
 }
 
 export interface ReservationApiEnvelope<T = unknown> {
