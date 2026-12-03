@@ -84,13 +84,17 @@ select isnt_empty(
     'RLS-02 [Inventory]: Anonymous caller can read public departure capacity'
 );
 
-select is_empty(
+select throws_ok(
     $$ select * from public.booking_reservations $$,
+    '42501',
+    null,
     'RLS-03 [Bookings]: Anonymous caller cannot read any booking reservations'
 );
 
-select is_empty(
+select throws_ok(
     $$ select * from public.booking_idempotency_records $$,
+    '42501',
+    null,
     'RLS-04 [Idempotency]: Anonymous caller cannot read any idempotency records'
 );
 

@@ -4,10 +4,10 @@
 **Document:** `docs/architecture/FEATURE_05_3_RESERVATION_ENGINE.md`
 **Milestone:** Feature 05 — Ticketing, Booking & Payments
 **Subfeature:** 05.3 — Secure Reservation Engine, Inventory Allocation & Booking Lifecycle
-**Task:** 05.3.3 — Cancellation, Hold Expiry & Booking Lifecycle
+**Task:** 05.3.4 — Final Architecture & Feature 05.4 Handoff
 **Owner:** Sathu (`Sathurjanv23` / `sathurjanv.23@uom.lk`)
 **Reviewer:** Janu (`januka-karunakaran` / `karunakaranj.23@uom.lk`)
-**Status:** CODE COMPLETE · TASK 05.3.3 VERIFIED (DATABASE EXECUTION PENDING; LIVE OPERATOR PENDING)
+**Status:** FEATURE 05.3 CODE COMPLETE · PRODUCTION DEPLOYMENT & LIVE PROVIDERS PENDING
 **Date:** December 3, 2026
 
 ---
@@ -30,24 +30,31 @@ Feature 05.1 established the booking domain types and database foundation. Featu
 
 The mobile client is an untrusted node. Under no circumstances may client-supplied user IDs, pricing totals, or status fields be persisted or trusted.
 
-```mermaid
-flowchart TD
-    Client["React Native Mobile UI\n(Untrusted Client Node)"]
-    Adapter["RemoteBookingService Adapter\n(Preflight Validation & Auth Check)"]
-    EdgeFn["Supabase Edge Function\n(booking-reservations)"]
-    Auth["Supabase Auth Service\n(JWT Verification auth.getUser())"]
-    OpAuth["ServerOperatorAuthority\n(Verify Catalog & Provenance)"]
-    FareAuth["ServerFareAuthority\n(Verify Quote, Expiration & Minor Units)"]
-    DB["PostgreSQL Database\n(RLS Protected Tables)"]
-
-    Client -->|1. Submit BookingRequest| Adapter
-    Adapter -->|2. Verified JWT Bearer| EdgeFn
-    EdgeFn -->|3. Verify Token & Resolve auth.uid()| Auth
-    EdgeFn -->|4. Verify Departure & Inventory Source| OpAuth
-    EdgeFn -->|5. Validate Authoritative Quote & Pricing| FareAuth
-    EdgeFn -->|6. Atomic PostgreSQL RPC (create_reservation_hold)| DB
-    EdgeFn -->|7. Authoritative Hold Response| Adapter
-    Adapter -->|8. Typed BookingResult| Client
+```text
+React Native Booking UI
+          |
+          v
+BookingService Adapter
+          |
+          v
+Supabase Edge Function
+          |
+          +--- JWT Verification
+          +--- Input Validation
+          +--- Operator Authority
+          +--- Fare Authority
+          |
+          v
+Restricted PostgreSQL RPC
+          |
+          +--- Atomic Inventory Allocation
+          +--- Reservation Persistence
+          +--- Idempotency
+          +--- Cancellation
+          +--- Hold Expiration
+          |
+          v
+Persisted Booking State
 ```
 
 ### Key Security Invariants

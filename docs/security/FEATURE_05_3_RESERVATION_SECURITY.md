@@ -107,14 +107,14 @@ Task 05.3.2 completely eliminates the false-success in-memory path identified in
 - `public.create_reservation_hold` was updated additively in `supabase/migrations/20261203120000_waymark_booking_lifecycle.sql` so idempotent replays look up the live `public.booking_reservations` row instead of returning a stale cached `held` payload. Cancelled or expired bookings are never resurrected.
 
 ### 4.5 Schema Isolation, RPC Privileges & Scheduling Status
-- **Isolated `private` Schema:** `private.cancel_reservation_hold`, `private.expire_reservation_holds`, and `private.get_booking_for_user` reside in `private` schema (`REVOKE ALL ON SCHEMA private FROM public, anon, authenticated; GRANT USAGE ON SCHEMA private TO service_role;`) and use `SECURITY DEFINER SET search_path = public, private, pg_temp`.
+- **Isolated `private` Schema:** `private.cancel_reservation_hold`, `private.expire_reservation_holds`, and `private.get_booking_for_user` reside in `private` schema (`REVOKE ALL ON SCHEMA private FROM public, anon, authenticated; GRANT USAGE ON SCHEMA private TO service_role;`) and use `SECURITY DEFINER SET search_path = pg_catalog, public, private, pg_temp` (hardened in `20261203150000_waymark_security_definer_hardening.sql`, which also revokes `CREATE ON SCHEMA public` from untrusted roles).
 - **Worker Authorization:** The `expire_holds` Edge Function action fails closed (`401 UNAUTHORIZED`) unless a trusted `workerVerifier` authorizes the caller.
 - **Automatic Production Hold Expiration:** **NOT CONFIGURED** (intended schedule: 1-minute Supabase Cron / trusted scheduled Edge Function).
 - **PostgreSQL & Concurrency Verification Status:**
-  - Static SQL/AST & Jest test doubles: **VERIFIED** (`BookingLifecycleBackend.test.ts`, `BookingDatabaseSecurity.test.ts`).
-  - Live PostgreSQL pgTAP execution (`supabase/tests/feature_05_3_booking_lifecycle.test.sql`, 28 assertions): **BLOCKED: LOCAL DOCKER / SUPABASE TOOLING UNAVAILABLE**.
-  - True multi-session PostgreSQL concurrency verification: **NOT TESTED** (blocked on local PostgreSQL tooling).
-- **Task 05.3.4 Handoff:** Live operator/fare integration, production scheduler deployment, and end-to-end PostgreSQL concurrency verification remain for Task 05.3.4.
+  - Static SQL/AST & Jest test doubles: **VERIFIED** (`BookingLifecycleBackend.test.ts`, `BookingDatabaseSecurity.test.ts`, `Feature053IntegrationQA.test.ts`).
+  - Local PostgreSQL / pgTAP / Deno CLI execution on Windows host: **BLOCKED: LOCAL DOCKER / SUPABASE / DENO TOOLING UNAVAILABLE**.
+  - Ephemeral CI PostgreSQL 15 + pgTAP + Concurrency + Deno check: **CONFIGURED** in `.github/workflows/supabase-db-qa.yml` (executes on PR #72).
+- **Task 05.3.4 & Feature 05.4 Handoff:** Live operator/fare integration, production migration deployment, production scheduler deployment, and live payment gateway integration remain pending.
 
 ---
 
