@@ -22,6 +22,7 @@ import {
 import { AppButton } from '../../src/components/buttons';
 import { AppCard } from '../../src/components/cards';
 import { AppText } from '../../src/components/typography';
+import { useSafeAuth } from '../../src/features/auth';
 import { theme } from '../../src/theme';
 
 export interface MyTicketsScreenProps {
@@ -30,19 +31,26 @@ export interface MyTicketsScreenProps {
 }
 
 export default function MyTicketsScreen({
-  testAuthenticatedUserId = 'guest',
+  testAuthenticatedUserId,
   testTicketService
 }: MyTicketsScreenProps = {}) {
   const router = useRouter();
+  const { isAuthenticated: authIsAuthenticated, user } = useSafeAuth();
+  const resolvedUserId =
+    testAuthenticatedUserId !== undefined
+      ? testAuthenticatedUserId
+      : authIsAuthenticated && user?.id
+        ? user.id
+        : 'guest';
   const serviceRef = useRef<TicketService>(
     testTicketService ?? createTicketService()
   );
   const epochRef = useRef(0);
 
   const isAuthenticated =
-    typeof testAuthenticatedUserId === 'string' &&
-    testAuthenticatedUserId.trim().length > 0 &&
-    testAuthenticatedUserId !== 'guest';
+    typeof resolvedUserId === 'string' &&
+    resolvedUserId.trim().length > 0 &&
+    resolvedUserId !== 'guest';
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -99,7 +107,7 @@ export default function MyTicketsScreen({
     epochRef.current += 1;
     setTickets([]);
     loadTickets(false);
-  }, [testAuthenticatedUserId, loadTickets]);
+  }, [resolvedUserId, loadTickets]);
 
   if (!isAuthenticated) {
     return (

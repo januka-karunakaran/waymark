@@ -22,6 +22,7 @@ import {
 import { AppButton } from '../../src/components/buttons';
 import { AppCard } from '../../src/components/cards';
 import { AppText } from '../../src/components/typography';
+import { useSafeAuth } from '../../src/features/auth';
 import { theme } from '../../src/theme';
 
 export interface MyBookingsScreenProps {
@@ -44,10 +45,17 @@ function getBookingBadgeLabel(entry: BookingHistoryEntry): string {
 }
 
 export default function MyBookingsScreen({
-  testAuthenticatedUserId = 'guest',
+  testAuthenticatedUserId,
   testHistoryService
 }: MyBookingsScreenProps = {}) {
   const router = useRouter();
+  const { isAuthenticated: authIsAuthenticated, user } = useSafeAuth();
+  const resolvedUserId =
+    testAuthenticatedUserId !== undefined
+      ? testAuthenticatedUserId
+      : authIsAuthenticated && user?.id
+        ? user.id
+        : 'guest';
   const serviceRef = useRef<BookingHistoryService>(
     testHistoryService ?? createBookingHistoryService()
   );
@@ -55,9 +63,9 @@ export default function MyBookingsScreen({
   const isFetchingMoreRef = useRef(false);
 
   const isAuthenticated =
-    typeof testAuthenticatedUserId === 'string' &&
-    testAuthenticatedUserId.trim().length > 0 &&
-    testAuthenticatedUserId !== 'guest';
+    typeof resolvedUserId === 'string' &&
+    resolvedUserId.trim().length > 0 &&
+    resolvedUserId !== 'guest';
 
   const [items, setItems] = useState<BookingHistoryEntry[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -109,7 +117,7 @@ export default function MyBookingsScreen({
     setHasMore(false);
     serviceRef.current.clearSessionCache();
     loadFirstPage(false);
-  }, [testAuthenticatedUserId, loadFirstPage]);
+  }, [resolvedUserId, loadFirstPage]);
 
   const handleLoadMore = useCallback(async () => {
     if (!isAuthenticated || !hasMore || !nextCursor || isFetchingMoreRef.current) {
