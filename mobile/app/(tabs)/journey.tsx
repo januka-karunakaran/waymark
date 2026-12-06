@@ -206,7 +206,9 @@ export default function JourneyScreen() {
         ) : (
           <EmptyState
             title="Active Journey Timeline"
-            message="Active route telemetry scaffolding is operational. Native turn-by-turn navigation will be implemented in Feature 02."
+            message="Select a corridor from Home or browse available routes to review schedules, fares, and booking options."
+            actionLabel="Browse Routes"
+            onAction={handleExploreTickets}
             testID="journey-default-empty-state"
           />
         )}
@@ -315,6 +317,7 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: theme.spacing.spaceXs,
