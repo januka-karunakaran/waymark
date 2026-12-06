@@ -15,17 +15,25 @@ export function useNetworkStatus(): NetworkStatus {
   });
 
   useEffect(() => {
+    let isMounted = true;
+
     // Initial fetch
-    NetInfo.fetch().then((state: NetInfoState) => {
-      setStatus({
-        isConnected: state.isConnected ?? true,
-        isInternetReachable: state.isInternetReachable,
-        connectionType: state.type
+    NetInfo.fetch()
+      .then((state: NetInfoState) => {
+        if (!isMounted) return;
+        setStatus({
+          isConnected: state.isConnected ?? true,
+          isInternetReachable: state.isInternetReachable,
+          connectionType: state.type
+        });
+      })
+      .catch(() => {
+        // Keep safe initial state if NetInfo.fetch rejects
       });
-    });
 
     // Subscribe to connection changes
     const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
+      if (!isMounted) return;
       setStatus({
         isConnected: state.isConnected ?? false,
         isInternetReachable: state.isInternetReachable,
@@ -34,6 +42,7 @@ export function useNetworkStatus(): NetworkStatus {
     });
 
     return () => {
+      isMounted = false;
       unsubscribe();
     };
   }, []);
