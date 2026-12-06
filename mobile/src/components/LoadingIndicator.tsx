@@ -31,13 +31,19 @@ export const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
         style
       ]}
       accessibilityRole="progressbar"
+      accessibilityLiveRegion="polite"
       accessibilityLabel={message}
       accessible={true}
       testID={testID}
     >
       <ActivityIndicator size={size} color={theme.colors.beaconGold} />
       {Boolean(message) && (
-        <Text style={styles.message} testID={testID ? `${testID}-message` : undefined}>
+        <Text
+          style={styles.message}
+          allowFontScaling={true}
+          maxFontSizeMultiplier={2}
+          testID={testID ? `${testID}-message` : undefined}
+        >
           {message}
         </Text>
       )}

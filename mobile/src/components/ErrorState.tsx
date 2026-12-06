@@ -28,12 +28,14 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   return (
     <View style={[styles.container, style]} testID={testID}>
-      <View style={styles.iconContainer}>
+      <View style={styles.iconContainer} accessible={false}>
         <AlertTriangle size={32} color={theme.colors.statusCritical} />
       </View>
       <Text
         style={styles.title}
         accessibilityRole="header"
+        allowFontScaling={true}
+        maxFontSizeMultiplier={2}
         testID={testID ? `${testID}-title` : undefined}
       >
         {title}
@@ -41,6 +43,8 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       <Text
         style={styles.message}
         accessibilityRole="alert"
+        allowFontScaling={true}
+        maxFontSizeMultiplier={2}
         testID={testID ? `${testID}-message` : undefined}
       >
         {message}
@@ -57,7 +61,13 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
           testID={testID ? `${testID}-retry` : undefined}
         >
           <RotateCcw size={16} color={theme.colors.abyssVoid} />
-          <Text style={styles.retryButtonText}>{retryLabel}</Text>
+          <Text
+            style={styles.retryButtonText}
+            allowFontScaling={true}
+            maxFontSizeMultiplier={2}
+          >
+            {retryLabel}
+          </Text>
         </Pressable>
       )}
     </View>
@@ -103,7 +113,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing.spaceSm,
     backgroundColor: theme.colors.beaconGold,
     paddingHorizontal: theme.spacing.spaceLg,
-    height: theme.spacing.layout.secondaryButtonHeight,
+    paddingVertical: theme.spacing.spaceSm,
+    minHeight: theme.spacing.layout.secondaryButtonHeight,
     borderRadius: theme.spacing.radii.button,
     minWidth: 160
   },

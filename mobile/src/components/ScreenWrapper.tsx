@@ -133,13 +133,25 @@ export const ScreenWrapper: React.FC<ScreenWrapperProps> = ({
           {telemetryStatus ? (
             <View style={styles.telemetryStatusGroup}>
               <View style={styles.telemetryDot} accessible={false} />
-              <Text style={styles.telemetryStatusText}>{telemetryStatus}</Text>
+              <Text
+                style={styles.telemetryStatusText}
+                allowFontScaling={true}
+                maxFontSizeMultiplier={1.75}
+              >
+                {telemetryStatus}
+              </Text>
             </View>
           ) : (
             <View />
           )}
           {telemetryLatency ? (
-            <Text style={styles.telemetryLatencyText}>{telemetryLatency}</Text>
+            <Text
+              style={styles.telemetryLatencyText}
+              allowFontScaling={true}
+              maxFontSizeMultiplier={1.75}
+            >
+              {telemetryLatency}
+            </Text>
           ) : null}
         </View>
       ) : null}
@@ -159,8 +171,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.margin,
     paddingVertical: 6,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: theme.spacing.spaceXs,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.hudGhostSubtle,
     backgroundColor: theme.colors.deckInk
@@ -168,6 +182,7 @@ const styles = StyleSheet.create({
   telemetryStatusGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     gap: 6
   },
   telemetryDot: {

@@ -15,11 +15,16 @@ export const NetworkStatusBanner: React.FC = () => {
     <View
       style={styles.banner}
       accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
       accessibilityLabel="Planetary transit link offline. Operating with local system defaults."
       accessible={true}
     >
       <WifiOff size={16} color={theme.colors.statusAdvisory} />
-      <Text style={styles.text}>
+      <Text
+        style={styles.text}
+        allowFontScaling={true}
+        maxFontSizeMultiplier={2}
+      >
         TRANSIT LINK OFFLINE · OPERATING WITH LOCAL DEFAULTS
       </Text>
     </View>
@@ -41,6 +46,8 @@ const styles = StyleSheet.create({
   text: {
     ...theme.typography.styles.labelMonoSm,
     color: theme.colors.statusAdvisory,
-    letterSpacing: 0.8
+    letterSpacing: 0.8,
+    flexShrink: 1,
+    textAlign: 'center'
   }
 });

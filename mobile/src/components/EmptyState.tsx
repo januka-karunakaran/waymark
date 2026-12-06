@@ -28,13 +28,24 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <View style={[styles.container, style]} testID={testID}>
-      <View style={styles.iconContainer}>
+      <View style={styles.iconContainer} accessible={false}>
         <Compass size={32} color={theme.colors.beaconGold} />
       </View>
-      <Text style={styles.title} testID={testID ? `${testID}-title` : undefined}>
+      <Text
+        style={styles.title}
+        accessibilityRole="header"
+        allowFontScaling={true}
+        maxFontSizeMultiplier={2}
+        testID={testID ? `${testID}-title` : undefined}
+      >
         {title}
       </Text>
-      <Text style={styles.message} testID={testID ? `${testID}-message` : undefined}>
+      <Text
+        style={styles.message}
+        allowFontScaling={true}
+        maxFontSizeMultiplier={2}
+        testID={testID ? `${testID}-message` : undefined}
+      >
         {message}
       </Text>
       {Boolean(actionLabel) && (
@@ -48,7 +59,13 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           accessibilityLabel={actionLabel}
           testID={testID ? `${testID}-action` : undefined}
         >
-          <Text style={styles.actionButtonText}>{actionLabel}</Text>
+          <Text
+            style={styles.actionButtonText}
+            allowFontScaling={true}
+            maxFontSizeMultiplier={2}
+          >
+            {actionLabel}
+          </Text>
         </Pressable>
       )}
     </View>
@@ -91,7 +108,8 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     paddingHorizontal: theme.spacing.spaceLg,
-    height: theme.spacing.layout.secondaryButtonHeight,
+    paddingVertical: theme.spacing.spaceSm,
+    minHeight: theme.spacing.layout.secondaryButtonHeight,
     borderRadius: theme.spacing.radii.button,
     backgroundColor: theme.colors.panelInk,
     borderWidth: 1,

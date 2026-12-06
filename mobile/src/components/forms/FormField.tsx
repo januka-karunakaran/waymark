@@ -105,6 +105,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             variant="caption"
             color="error"
             accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
             themeMode={themeMode}
             testID={testID ? `${testID}-error` : 'form-field-error'}
           >
