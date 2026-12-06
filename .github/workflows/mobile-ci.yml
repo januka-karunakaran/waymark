@@ -14,6 +14,7 @@ on:
       - 'feature/sathu-05-05-*'
       - 'feature/sathu-07-*'
       - 'feature/sathu-06-*'
+      - 'feature/sathu-09-*'
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-ci.yml'

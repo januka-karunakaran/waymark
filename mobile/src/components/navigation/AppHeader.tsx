@@ -148,7 +148,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       style={[
         styles.header,
         {
-          height: headerHeight,
+          minHeight: headerHeight,
+          paddingVertical: spacing.spaceXs,
           backgroundColor,
           borderBottomColor: borderColor
         },

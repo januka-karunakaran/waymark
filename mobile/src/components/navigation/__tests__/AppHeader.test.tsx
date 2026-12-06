@@ -30,7 +30,7 @@ describe('AppHeader Component', () => {
     render(<AppHeader variant="default" testID="default-header" />);
     const header = screen.getByTestId('default-header');
     const flatStyle = StyleSheet.flatten(header.props.style);
-    expect(flatStyle.height).toBe(64);
+    expect(flatStyle.minHeight).toBe(64);
     expect(screen.getByTestId('default-header-brand-mark')).toBeTruthy();
   });
 
@@ -45,7 +45,7 @@ describe('AppHeader Component', () => {
     );
     const header = screen.getByTestId('compact-header');
     const flatStyle = StyleSheet.flatten(header.props.style);
-    expect(flatStyle.height).toBe(52);
+    expect(flatStyle.minHeight).toBe(52);
     expect(screen.queryByTestId('compact-header-brand-mark')).toBeNull();
   });
 
