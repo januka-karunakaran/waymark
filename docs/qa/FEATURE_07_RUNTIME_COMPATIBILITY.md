@@ -13,9 +13,9 @@
 - **Recommended Testing Path:** Use an Expo Development Build (`expo-dev-client` / EAS development profile) rather than store-distributed Expo Go SDK 58 when testing on physical Android/iOS devices.
 
 ## 3. Dependency Vulnerability Audit (`mobile/package-lock.json`)
-- **Before `npm audit fix` (`--omit=dev`):** `45` vulnerabilities (`2` critical, `5` high, `37` moderate, `1` low).
-- **After Safe `npm audit fix` (`--omit=dev`, no `--force`):** `21` vulnerabilities (`0` critical, `0` high, `20` moderate, `1` low) — `52` packages safely updated; all `critical` (`cross-spawn`, `tar`) and `high` (`@xmldom/xmldom`) advisories resolved.
-- **Remaining Advisories (`20` moderate, `1` low):** Transitive build/CLI-time dependencies (`glob`, `uuid`, `postcss` inside `@expo/cli`, `xcode`, `react-native` codegen) requiring breaking major bumps (`expo@58.1.1` / `react-native@0.88.1`); NOT shipped in the runtime mobile JS bundle.
+- **Production Audit (`npm audit --omit=dev`):** `45` vulnerabilities (`2` critical, `5` high, `37` moderate, `1` low); `69` total across all dependencies.
+- **`npm audit fix` Assessment:** Running `npm audit fix` resolved `cross-spawn` and `1` low advisory locally, but pulled a nested `expo@58.1.1` / `metro@0.88.1` transitive tree into `package-lock.json` that failed `npm ci` on Linux CI (`Node 20`). Reverted to a clean `npm install --package-lock-only` lockfile matching `mobile/package.json` so `npm ci` succeeds deterministically on CI.
+- **Remaining Advisories (`tar`/`cross-spawn` critical, `@xmldom/xmldom` high, `glob`/`uuid`/`postcss`/`terser` moderate):** Transitive build/CLI-time dependencies inside `expo` / `@expo/cli` / `@expo/plist` / `xcode` / `react-native` codegen constrained by Expo SDK 52 peer requirements; resolving them requires breaking major upgrades (`expo@58.1.1` / `react-native@0.88.1`). They are NOT shipped in the runtime mobile JS bundle.
 
 ## 4. Runtime & Test Stability Hardening
 - Hardened `mobile/src/hooks/useNetworkStatus.ts` with an `isMounted` guard and `.catch()` handler on `NetInfo.fetch()` to prevent post-unmount state updates and unhandled promise rejections.
