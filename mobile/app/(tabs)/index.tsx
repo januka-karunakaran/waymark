@@ -25,13 +25,14 @@ import {
 export default function HomeScreen() {
   const router = useRouter();
   const { isAuthenticated } = useSafeAuth();
-  const { savedAddresses, isLoadingPlaces, error: profileError } = useProfile();
+  const { savedAddresses } = useProfile();
   const {
     homeData,
     discoveryPayload,
     isLoading,
     isRefreshing,
     homeError,
+    isUsingFallback,
     refresh,
     reload
   } = useHomeData();
@@ -148,7 +149,7 @@ export default function HomeScreen() {
         }
       }
     },
-    [router, isAuthenticated, savedAddresses, isLoadingPlaces, profileError]
+    [router, isAuthenticated, savedAddresses]
   );
 
   const handleSelectDiscoveryItem = useCallback(
@@ -194,6 +195,18 @@ export default function HomeScreen() {
       }
     >
       <NetworkStatusBanner />
+      {isUsingFallback && Boolean(homeData) && (
+        <View
+          style={styles.fallbackBanner}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          testID="home-cached-fallback-banner"
+        >
+          <AppText variant="caption" weight="semibold" style={styles.fallbackText}>
+            Showing cached corridor summary · Pull down to retry live sync
+          </AppText>
+        </View>
+      )}
       {Boolean(guidanceMessage) && (
         <View
           style={styles.guidanceBanner}
@@ -286,8 +299,21 @@ const styles = StyleSheet.create({
     color: theme.colors.beaconGold
   },
   guidanceDismissButton: {
-    padding: 4,
+    minWidth: 44,
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center'
+  },
+  fallbackBanner: {
+    backgroundColor: theme.colors.panelInk,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.hudGhostBorder,
+    paddingVertical: theme.spacing.spaceXs,
+    paddingHorizontal: theme.spacing.spaceMd,
+    alignItems: 'center'
+  },
+  fallbackText: {
+    color: theme.colors.textSecondary,
+    textAlign: 'center'
   }
 });
