@@ -12,6 +12,7 @@ on:
       - main
       - develop
       - 'feature/sathu-05-05-*'
+      - 'feature/sathu-07-*'
       - 'feature/sathu-06-*'
     paths:
       - 'mobile/**'
