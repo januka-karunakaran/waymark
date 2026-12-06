@@ -16,6 +16,7 @@ import type {
 } from '../types/notificationTypes';
 import type { NotificationPreferences } from '../types/notificationPreferenceTypes';
 import { resolveSafeNotificationDeepLink } from '../services/PushDeliveryAdapter';
+import { theme } from '../../../theme';
 
 export interface NotificationInboxViewProps {
   isAuthenticated: boolean;
@@ -256,10 +257,15 @@ export function NotificationInboxView({
                 key={opt.key}
                 onPress={() => setFilter(opt.key)}
                 accessibilityRole="button"
+                accessibilityLabel={`Filter notifications: ${opt.label}`}
                 accessibilityState={{ selected: filter === opt.key }}
                 style={[styles.filterChip, filter === opt.key && styles.filterChipActive]}
               >
-                <Text style={[styles.filterText, filter === opt.key && styles.filterTextActive]}>
+                <Text
+                  style={[styles.filterText, filter === opt.key && styles.filterTextActive]}
+                  allowFontScaling={true}
+                  maxFontSizeMultiplier={2}
+                >
                   {opt.label}
                 </Text>
               </Pressable>
@@ -268,11 +274,13 @@ export function NotificationInboxView({
 
           {loading ? (
             <View style={styles.centered}>
-              <ActivityIndicator accessibilityLabel="Loading notifications" />
+              <ActivityIndicator color={theme.colors.beaconGold} accessibilityLabel="Loading notifications" />
             </View>
           ) : error ? (
             <View style={styles.centered}>
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {error}
+              </Text>
               <Pressable
                 onPress={() => loadData(false)}
                 accessibilityRole="button"
@@ -291,7 +299,11 @@ export function NotificationInboxView({
               }
               ListEmptyComponent={
                 <View style={styles.centered}>
-                  <Text style={styles.emptyText}>No notifications yet.</Text>
+                  <Text style={styles.emptyText}>
+                    {filter === 'all'
+                      ? 'No notifications yet.'
+                      : `No notifications in ${FILTER_OPTIONS.find((f) => f.key === filter)?.label ?? 'this filter'}.`}
+                  </Text>
                 </View>
               }
               renderItem={({ item }) => (
@@ -315,29 +327,29 @@ export function NotificationInboxView({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#FFFFFF' },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  container: { flex: 1, padding: 16, backgroundColor: theme.colors.abyssVoid },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: theme.colors.abyssVoid },
+  headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 },
   headerActions: { flexDirection: 'row', gap: 8 },
-  heading: { fontSize: 22, fontWeight: '700', color: '#0F172A' },
-  subheading: { fontSize: 13, color: '#475569', marginTop: 2 },
-  actionButton: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#E2E8F0', minHeight: 40, justifyContent: 'center' },
-  actionButtonText: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
+  heading: { fontSize: 22, fontWeight: '700', color: theme.colors.textPrimary },
+  subheading: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
+  actionButton: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, backgroundColor: theme.colors.panelInk, borderWidth: 1, borderColor: theme.colors.hudGhostBorder, minHeight: 44, justifyContent: 'center' },
+  actionButtonText: { fontSize: 13, fontWeight: '600', color: theme.colors.beaconGold },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  filterChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: '#F1F5F9' },
-  filterChipActive: { backgroundColor: '#0F172A' },
-  filterText: { fontSize: 12, color: '#334155', fontWeight: '500' },
-  filterTextActive: { color: '#FFFFFF' },
-  card: { padding: 14, borderRadius: 12, backgroundColor: '#F8FAFC', marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
-  cardUnread: { borderColor: '#0284C7', backgroundColor: '#F0F9FF' },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#0F172A', marginBottom: 4 },
-  cardBody: { fontSize: 14, color: '#334155', marginBottom: 6 },
-  cardMeta: { fontSize: 12, color: '#64748B' },
-  emptyText: { fontSize: 14, color: '#64748B', textAlign: 'center' },
-  errorText: { fontSize: 14, color: '#DC2626', textAlign: 'center', marginBottom: 12 },
-  retryButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, backgroundColor: '#E2E8F0' },
+  filterChip: { paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, justifyContent: 'center', borderRadius: 20, backgroundColor: theme.colors.deckInk, borderWidth: 1, borderColor: theme.colors.hudGhostSubtle },
+  filterChipActive: { backgroundColor: theme.colors.beaconGold, borderColor: theme.colors.beaconGold },
+  filterText: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600' },
+  filterTextActive: { color: theme.colors.abyssVoid },
+  card: { padding: 14, borderRadius: 12, backgroundColor: theme.colors.panelInk, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.hudGhostBorder },
+  cardUnread: { borderColor: theme.colors.beaconGold, backgroundColor: theme.colors.deckInk },
+  cardTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
+  cardBody: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 6 },
+  cardMeta: { fontSize: 12, color: theme.colors.textMuted },
+  emptyText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center' },
+  errorText: { fontSize: 14, color: theme.colors.statusCritical, textAlign: 'center', marginBottom: 12 },
+  retryButton: { paddingHorizontal: 16, paddingVertical: 10, minHeight: 44, justifyContent: 'center', borderRadius: 8, backgroundColor: theme.colors.panelInk, borderWidth: 1, borderColor: theme.colors.beaconGold },
   prefsContainer: { paddingTop: 8, gap: 12 },
-  sectionTitle: { fontSize: 17, fontWeight: '600', color: '#0F172A', marginBottom: 4 },
-  prefRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  prefLabel: { fontSize: 15, color: '#0F172A' },
+  sectionTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
+  prefRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.hudGhostSubtle },
+  prefLabel: { fontSize: 15, color: theme.colors.textPrimary, flexShrink: 1, paddingRight: 12 },
 });
